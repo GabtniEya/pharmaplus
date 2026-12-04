@@ -4,7 +4,7 @@ const orderSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
   date: { type: Date, default: Date.now },
   customer: {
-    name: String,
+    email: String,
     phone: String,
     address: String,
     payment: String,

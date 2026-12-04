@@ -1,10 +1,11 @@
 const express=require("express");
 const Product = require("../models/product");
+const { requireAdmin } = require("../middleware/adminAuth");
 const productRouter=express.Router();
 
 //add product
 
-productRouter.post("/add", async(req, res)=>{
+productRouter.post("/add", requireAdmin, async(req, res)=>{
     try {
         let newproduct=new Product(req.body);
         let result=await newproduct.save();
@@ -42,7 +43,7 @@ productRouter.get("/:id", async(req, res)=>{
 
 //delete product
 
-productRouter.delete("/:id", async(req, res)=>{
+productRouter.delete("/:id", requireAdmin, async(req, res)=>{
     try {
       
         let result=await Product.findByIdAndDelete(req.params.id);
@@ -54,7 +55,7 @@ productRouter.delete("/:id", async(req, res)=>{
 
 
 //update product
-productRouter.put("/:id", async(req, res)=>{
+productRouter.put("/:id", requireAdmin, async(req, res)=>{
     try {
       
         let result=await Product.findByIdAndUpdate(

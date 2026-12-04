@@ -1,70 +1,131 @@
 const express=require("express");
 const User = require("../models/user");
+const { requireAdmin } = require("../middleware/adminAuth");
+const { hashPassword, verifyPassword } = require("../utils/password");
 const userRouter=express.Router();
 
-//add user
+function publicUser(user) {
+    return {
+        _id: user._id,
+        name: user.name,
+        img: user.img,
+        age: user.age,
+        email: user.email,
+        isAdmin: user.isAdmin,
+    };
+}
 
-userRouter.post("/add", async(req, res)=>{
-    try {
-        let newuser=new User(req.body);
-        let result=await newuser.save();
-        res.send({user:result, msg:"user is added"})
-    } catch (error) {
-        console.log(error)
+userRouter.post("/register", async(req, res)=>{
+    const { name, email, password } = req.body || {};
+    if (
+        typeof name !== "string" ||
+        !name.trim() ||
+        typeof email !== "string" ||
+        !email.trim() ||
+        typeof password !== "string" ||
+        password.length < 8
+    ) {
+        return res.status(400).send({ message: "Nom, email et mot de passe (8 caractères minimum) requis." });
     }
-})
 
-
-//get all users
-
-
-userRouter.get("/", async(req, res)=>{
     try {
-      
-        let result=await User.find();
-        res.send({users:result, msg:"all users"})
+        const user = await User.create({
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            passwordHash: await hashPassword(password),
+            isAdmin: false,
+        });
+        return res.status(201).send({ user: publicUser(user), message: "Compte créé." });
     } catch (error) {
-        console.log(error)
+        if (error.code === 11000) {
+            return res.status(409).send({ message: "Un compte utilise déjà cet email." });
+        }
+        console.error("User registration failed:", error);
+        return res.status(500).send({ message: "Impossible de créer le compte." });
     }
-})
+});
 
-//get user by id
+userRouter.post("/login", async(req, res)=>{
+    const { email, password } = req.body || {};
+    if (typeof email !== "string" || typeof password !== "string") {
+        return res.status(400).send({ message: "Email et mot de passe requis." });
+    }
 
-userRouter.get("/:id", async(req, res)=>{
     try {
-      
-        let result=await User.findById(req.params.id);
-        res.send({user:result, msg:"one user"})
+        const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+passwordHash");
+        if (!user || !(await verifyPassword(password, user.passwordHash))) {
+            return res.status(401).send({ message: "Email ou mot de passe incorrect." });
+        }
+        return res.send({ user: publicUser(user), message: "Connexion réussie." });
     } catch (error) {
-        console.log(error)
+        console.error("User login failed:", error);
+        return res.status(500).send({ message: "Impossible de se connecter." });
     }
-})
+});
 
-//delete user
-
-userRouter.delete("/:id", async(req, res)=>{
+userRouter.post("/add", requireAdmin, async(req, res)=>{
     try {
-      
-        let result=await User.findByIdAndDelete(req.params.id);
-        res.send({ msg:"user is deleted"})
+        const { name, img, age, email, isAdmin } = req.body || {};
+        const result = await User.create({ name, img, age, email, isAdmin: Boolean(isAdmin) });
+        return res.status(201).send({ user: publicUser(result), msg:"user is added" });
     } catch (error) {
-        console.log(error)
+        if (error.code === 11000) {
+            return res.status(409).send({ message: "Un compte utilise déjà cet email." });
+        }
+        console.error("Admin user creation failed:", error);
+        return res.status(500).send({ message: "Impossible d’ajouter l’utilisateur." });
     }
-})
+});
 
-
-//update user
-userRouter.put("/:id", async(req, res)=>{
+userRouter.get("/", requireAdmin, async(req, res)=>{
     try {
-      
-        let result=await User.findByIdAndUpdate(
-            {_id:req.params.id},{$set:{...req.body}}
-        );
-        res.send({ msg:"user is updated"})
+        const users = await User.find().select("-passwordHash");
+        return res.send({ users, msg:"all users" });
     } catch (error) {
-        console.log(error)
+        console.error("User list failed:", error);
+        return res.status(500).send({ message: "Impossible de charger les utilisateurs." });
     }
-})
+});
 
+userRouter.get("/:id", requireAdmin, async(req, res)=>{
+    try {
+        const user = await User.findById(req.params.id).select("-passwordHash");
+        if (!user) return res.status(404).send({ message: "Utilisateur introuvable." });
+        return res.send({ user, msg:"one user" });
+    } catch (error) {
+        console.error("User lookup failed:", error);
+        return res.status(400).send({ message: "Identifiant utilisateur invalide." });
+    }
+});
+
+userRouter.delete("/:id", requireAdmin, async(req, res)=>{
+    try {
+        const user = await User.findByIdAndDelete(req.params.id);
+        if (!user) return res.status(404).send({ message: "Utilisateur introuvable." });
+        return res.send({ msg:"user is deleted" });
+    } catch (error) {
+        console.error("User deletion failed:", error);
+        return res.status(400).send({ message: "Impossible de supprimer l’utilisateur." });
+    }
+});
+
+userRouter.put("/:id", requireAdmin, async(req, res)=>{
+    try {
+        const { name, img, age, email, isAdmin } = req.body || {};
+        const user = await User.findByIdAndUpdate(
+            req.params.id,
+            { $set: { name, img, age, email, isAdmin: Boolean(isAdmin) } },
+            { new: true, runValidators: true }
+        ).select("-passwordHash");
+        if (!user) return res.status(404).send({ message: "Utilisateur introuvable." });
+        return res.send({ user, msg:"user is updated" });
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).send({ message: "Un compte utilise déjà cet email." });
+        }
+        console.error("User update failed:", error);
+        return res.status(400).send({ message: "Impossible de modifier l’utilisateur." });
+    }
+});
 
 module.exports=userRouter;

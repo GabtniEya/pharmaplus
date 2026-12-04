@@ -35,9 +35,11 @@ function ProductPhoto({ product }) {
 
 function Home() {
   const products=useSelector((state) => state.product.productlist);
-  const { addToCart } = useShop();
+  const { addToCart, likedProducts, toggleLike } = useShop();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Tous");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [toast, setToast] = useState("");
   const [heroSlide, setHeroSlide] = useState(0);
@@ -56,7 +58,7 @@ function Home() {
   }, [heroSlides.length]);
 
   const demoProducts = [
-    { _id: "1", nameproduct: "La Roche-Posay Anthelios SPF 50+", price: 58.000, category: "Protection solaire", icon: "☀️", description: "Texture légère, protection UVA/UVB très haute et fini invisible pour une exposition quotidienne.", imageUrl: "/images/sunscreen.jpg", imageSource: "https://unsplash.com/license", imageAttribution: "Unsplash", imageLicense: "Licence Unsplash" },
+    { _id: "1", nameproduct: "La Roche-Posay Anthelios SPF 50+", price: 58.000, category: "Protection solaire", icon: "☀️", description: "Texture légère, protection UVA/UVB très haute et fini invisible pour une exposition quotidienne.", imageUrl: "/images/sunscreen.jpg", imageSource: "https://www.pexels.com/photo/cosmetic-tube-on-sand-near-water-16378485/", imageAttribution: "mearlywan", imageLicense: "Licence Pexels" },
     { _id: "2", nameproduct: "Bioderma Sensibio H2O", price: 32.000, category: "Soin visage", icon: "🧴", description: "Nettoie doucement les impuretés et démaquille les peaux sensibles sans rinçage.", imageUrl: "/images/micellar-water.jpg", imageSource: "https://unsplash.com/license", imageAttribution: "Unsplash", imageLicense: "Licence Unsplash" },
     { _id: "3", nameproduct: "Avène Eau Thermale", price: 24.000, category: "Soin visage", icon: "💧", description: "Apaise immédiatement les sensations d’inconfort grâce à une eau thermale fraîche.", imageUrl: "/images/thermal-water.jpg", imageSource: "https://unsplash.com/license", imageAttribution: "Unsplash", imageLicense: "Licence Unsplash" },
     { _id: "4", nameproduct: "Mustela Hydra Bébé Lotion 500 ml", price: 39.000, category: "Bébé", icon: "🍼", description: "Hydrate durablement la peau délicate des nourrissons et facilite le soin quotidien.", imageUrl: "/images/baby-care.jpg", imageSource: "https://unsplash.com/license", imageAttribution: "Unsplash", imageLicense: "Licence Unsplash" },
@@ -70,15 +72,20 @@ function Home() {
     { _id: "12", nameproduct: "Masques chirurgicaux", price: 12.000, category: "Hygiène", icon: "😷", description: "Masques jetables confortables pour une protection quotidienne simple et pratique.", imageUrl: "/images/mask.jpg", imageSource: "https://unsplash.com/license", imageAttribution: "Unsplash", imageLicense: "Licence Unsplash" },
   ];
   const productsWithImages = (products || []).filter((product) => product.imageUrl);
-  const catalog = [...productsWithImages, ...demoProducts].filter((product, index, list) =>
+  const hiddenProductCount = (products || []).length - productsWithImages.length;
+  const catalogSource = productsWithImages.length ? productsWithImages : demoProducts;
+  const catalog = catalogSource.filter((product, index, list) =>
     list.findIndex((item) => (item.nameproduct || item._id) === (product.nameproduct || product._id)) === index
   );
-  const hiddenProductCount = (products || []).length - productsWithImages.length;
   const categories = ["Tous", ...new Set(catalog.map((item) => item.category || "Santé"))];
+  const invalidPriceRange = minPrice !== "" && maxPrice !== "" && Number(minPrice) > Number(maxPrice);
   const visibleProducts = catalog.filter((item) => {
     const matchesCategory = category === "Tous" || (item.category || "Santé") === category;
     const matchesQuery = (item.nameproduct || "").toLowerCase().includes(query.toLowerCase());
-    return matchesCategory && matchesQuery;
+    const price = Number(item.price || 0);
+    const matchesMinPrice = minPrice === "" || price >= Number(minPrice);
+    const matchesMaxPrice = maxPrice === "" || price <= Number(maxPrice);
+    return !invalidPriceRange && matchesCategory && matchesQuery && matchesMinPrice && matchesMaxPrice;
   });
 
   const handleAdd = (product) => {
@@ -147,6 +154,23 @@ function Home() {
           </div>
           <input className="search-field" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher un produit..." aria-label="Rechercher un produit"/>
         </div>
+        <div className="price-filter-row">
+          <strong>Filtrer par prix (TND)</strong>
+          <label>
+            <span>Minimum</span>
+            <input type="number" min="0" step="0.001" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} placeholder="Sans minimum" aria-label="Prix minimum" aria-invalid={invalidPriceRange}/>
+          </label>
+          <label>
+            <span>Maximum</span>
+            <input type="number" min="0" step="0.001" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} placeholder="Sans maximum" aria-label="Prix maximum" aria-invalid={invalidPriceRange}/>
+          </label>
+          {(minPrice !== "" || maxPrice !== "") && (
+            <button className="price-reset" type="button" onClick={() => { setMinPrice(""); setMaxPrice(""); }}>
+              Réinitialiser
+            </button>
+          )}
+        </div>
+        {invalidPriceRange && <p className="price-filter-error" role="alert">Le prix minimum doit être inférieur ou égal au prix maximum.</p>}
         
         {hiddenProductCount > 0 && (
           <p className="catalog-notice" role="status">
@@ -161,21 +185,35 @@ function Home() {
           ))}
         </div>
         <div className="product-grid">
-          {visibleProducts.map((product) => (
-            <article className="product-card" key={product._id || product.nameproduct}>
-              <ProductPhoto product={product}/>
-              <span className="product-category">{product.category || "Santé"}</span>
-              <h3>{product.nameproduct}</h3>
-              <p>{product.description || "Produit pharmaceutique de qualité."}</p>
-              <div className="product-footer">
-                <strong>{Number(product.price || 0).toFixed(3)} TND</strong>
-                <div className="product-actions">
-                  <button className="detail-button" type="button" onClick={() => setSelectedProduct(product)} aria-label={`Voir ${product.nameproduct}`}>Voir</button>
-                  <button type="button" onClick={() => handleAdd(product)} aria-label={`Ajouter ${product.nameproduct} au panier`}>+</button>
+          {visibleProducts.map((product) => {
+            const productId = String(product._id || product.nameproduct);
+            const isLiked = likedProducts.includes(productId);
+            return (
+              <article className="product-card" key={product._id || product.nameproduct}>
+                <button
+                  className={isLiked ? "like-button liked" : "like-button"}
+                  type="button"
+                  onClick={() => toggleLike(productId)}
+                  aria-label={isLiked ? `Retirer ${product.nameproduct} des favoris` : `Ajouter ${product.nameproduct} aux favoris`}
+                  aria-pressed={isLiked}
+                >
+                  {isLiked ? "♥" : "♡"}
+                </button>
+                <ProductPhoto product={product}/>
+                <span className="product-category">{product.category || "Santé"}</span>
+                <h3>{product.nameproduct}</h3>
+                <p>{product.description || "Produit pharmaceutique de qualité."}</p>
+                <div className="product-footer">
+                  <strong>{Number(product.price || 0).toFixed(3)} TND</strong>
+                  <div className="product-actions">
+                    <button className="detail-button" type="button" onClick={() => setSelectedProduct(product)} aria-label={`Voir ${product.nameproduct}`}>Voir</button>
+                    <button type="button" onClick={() => handleAdd(product)} aria-label={`Ajouter ${product.nameproduct} au panier`}>+</button>
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
+          {visibleProducts.length === 0 && !invalidPriceRange && <p className="no-products">Aucun produit ne correspond à ces filtres.</p>}
         </div>
       </section>
 

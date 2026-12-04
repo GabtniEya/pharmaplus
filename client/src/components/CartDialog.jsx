@@ -1,12 +1,15 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useShop } from "../context/useShop";
 
 function CartDialog({ onClose }) {
+  const navigate = useNavigate();
   const { cart, updateQuantity, clearCart, placeOrder, user } = useShop();
   const [step, setStep] = useState("cart");
   const [success, setSuccess] = useState("");
+  const [orderSyncError, setOrderSyncError] = useState("");
   const [form, setForm] = useState({
-    name: user?.name || "",
+    email: user?.email || "",
     phone: "",
     address: "",
     payment: "À la livraison",
@@ -25,19 +28,26 @@ function CartDialog({ onClose }) {
       status: "Confirmée",
     };
 
-    try {
-      await fetch("http://localhost:5000/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(order),
-      });
-    } catch {
-      // The local order remains available if the API is temporarily unavailable.
-    }
-
     placeOrder(order);
     clearCart();
     setSuccess(order.id);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch("http://localhost:5000/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(order),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(`Order API returned ${response.status}`);
+    } catch (error) {
+      console.error("Order could not be synchronized with the server:", error);
+      setOrderSyncError("La commande est conservée sur cet appareil, mais n’a pas pu être sauvegardée sur le serveur.");
+    } finally {
+      clearTimeout(timeoutId);
+    }
   };
 
   return (
@@ -53,7 +63,9 @@ function CartDialog({ onClose }) {
             <div>✓</div>
             <h3>Commande confirmée</h3>
             <p>Votre commande <strong>{success}</strong> a bien été enregistrée.</p>
-            <button className="primary-button" type="button" onClick={onClose}>Continuer mes achats</button>
+            {orderSyncError && <p className="form-error" role="alert">{orderSyncError}</p>}
+            <button className="primary-button" type="button" onClick={() => { onClose(); navigate("/account"); }}>Voir mes commandes</button>
+            <button className="text-button" type="button" onClick={onClose}>Continuer mes achats</button>
           </div>
         ) : step === "cart" ? (
           <>
@@ -85,7 +97,7 @@ function CartDialog({ onClose }) {
           </>
         ) : (
           <form className="checkout-form" onSubmit={submitOrder}>
-            <label>Nom complet<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+            <label>Email<input required type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
             <label>Téléphone<input required type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
             <label>Adresse de livraison<textarea required rows="3" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
             <label>Paiement<select value={form.payment} onChange={(event) => setForm({ ...form, payment: event.target.value })}><option>À la livraison</option><option>Carte bancaire</option></select></label>

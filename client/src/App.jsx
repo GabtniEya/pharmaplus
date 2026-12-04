@@ -5,7 +5,7 @@ import Home from './components/Home';
 import About from './components/About';
 import Contact from './components/Contact';
 import Navbarr from './components/Navbarr';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { getproducts } from './redux/productSlice';
 import Account from './components/Account';
@@ -15,14 +15,19 @@ import Footer from './components/Footer';
 
 function App() {
   const dispatch=useDispatch();
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem("pharmaplus_theme") === "dark");
+
 useEffect(() => {
     dispatch(getproducts())
 }, [dispatch])
-
+  
+  useEffect(() => {
+    localStorage.setItem("pharmaplus_theme", darkMode ? "dark" : "light");
+  }, [darkMode]);
 
   return (
-  <div>
-    <Navbarr/>
+  <div className={darkMode ? "app dark-mode" : "app"}>
+    <Navbarr darkMode={darkMode} onToggleTheme={() => setDarkMode((current) => !current)}/>
     <Routes>
         <Route path="/" element={ <Home/> } />
         <Route path="/about" element={ <About/> } />

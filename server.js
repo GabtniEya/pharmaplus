@@ -5,8 +5,12 @@ const cors=require("cors");
 const app=express();
 
 const db_connect=require("./connect_db");
-app.use(cors());
+app.use(cors({
+    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+    credentials: true,
+}));
 app.use(express.json());
+app.use("/admin-auth", require("./routes/admin"));
 app.use("/user", require("./routes/user"));
 app.use("/product", require("./routes/product"));
 app.use("/order", require("./routes/order"));

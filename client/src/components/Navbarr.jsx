@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useShop } from '../context/useShop';
 import CartDialog from './CartDialog';
 
-function Navbarr() {
+function Navbarr({ darkMode, onToggleTheme }) {
   const { cart, user } = useShop();
   const [cartOpen, setCartOpen] = useState(false);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
@@ -33,6 +33,9 @@ function Navbarr() {
             <Nav.Link as={Link} to="/about">À propos</Nav.Link>
             <Nav.Link as={Link} to="/contact">Contact</Nav.Link>
             <Link to="/account" className="nav-icon" aria-label="Mon compte">{user ? "●" : "♙"}<span>{user ? user.name : "Compte"}</span></Link>
+            <button className="nav-icon theme-button" type="button" onClick={onToggleTheme} aria-pressed={darkMode} aria-label={darkMode ? "Activer le mode clair" : "Activer le mode sombre"}>
+              {darkMode ? "☀️" : "🌙"}<span>{darkMode ? "Mode clair" : "Mode sombre"}</span>
+            </button>
             <button className="nav-icon cart-button" type="button" onClick={() => setCartOpen(true)} aria-label="Ouvrir le panier">
               🛒<span>Panier</span>{cartCount > 0 && <b>{cartCount}</b>}
             </button>

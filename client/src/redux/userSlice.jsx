@@ -3,7 +3,7 @@ import axios from "axios";
 
 export const getusers=createAsyncThunk("user/get" , async()=>{
     try{
-        let result=await axios.get("http://localhost:5000/user");
+        let result=await axios.get("http://localhost:5000/user", { withCredentials: true });
         return result
 
     } catch (error) {
@@ -14,7 +14,7 @@ export const getusers=createAsyncThunk("user/get" , async()=>{
 
 export const adduser=createAsyncThunk("user/add" , async(newuser)=>{
     try{
-        let result=await axios.post("http://localhost:5000/user/add", newuser);
+        let result=await axios.post("http://localhost:5000/user/add", newuser, { withCredentials: true });
         return result
 
     } catch (error) {
@@ -25,7 +25,7 @@ export const adduser=createAsyncThunk("user/add" , async(newuser)=>{
 
 export const deleteuser=createAsyncThunk("user/delete" , async(id)=>{
     try{
-        let result=await axios.delete(`http://localhost:5000/user/${id}`);
+        let result=await axios.delete(`http://localhost:5000/user/${id}`, { withCredentials: true });
         return result
 
     } catch (error) {
@@ -35,7 +35,7 @@ export const deleteuser=createAsyncThunk("user/delete" , async(id)=>{
 });
 export const edituser=createAsyncThunk("user/edit" , async({id,edited})=>{
     try{
-        let result=await axios.put(`http://localhost:5000/user/${id}`, edited);
+        let result=await axios.put(`http://localhost:5000/user/${id}`, edited, { withCredentials: true });
         return result
 
     } catch (error) {
